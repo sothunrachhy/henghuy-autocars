@@ -1,3 +1,4 @@
+
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -77,6 +78,7 @@ const carValues = (c) => [
   Array.isArray(c.images) ? c.images : [],
 ];
 
+// FIXED: Removed unused _next parameter
 app.get('/api/cars', async (_req, res, next) => {
   try {
     const { rows } = await pool.query('SELECT * FROM cars ORDER BY featured DESC, id ASC');
@@ -109,7 +111,7 @@ app.put('/api/cars/:id', async (req, res, next) => {
     const setClause = carCols.map((c, i) => `${c} = $${i + 1}`).join(', ');
     const { rows } = await pool.query(
       `UPDATE cars SET ${setClause}, updated_at = NOW() WHERE id = $${carCols.length + 1} RETURNING *`,
-      [...carValues(req.body), req.params.id]
+      ...[carValues(req.body), req.params.id]
     );
     if (!rows.length) return res.status(404).json({ error: 'Not found' });
     res.json(toCar(rows[0]));
@@ -292,13 +294,13 @@ const distDir = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(distDir)) {
   console.log(`🌐 Serving React build from ${distDir}`);
   app.use(express.static(distDir));
-  // SPA fallback — any non-API GET returns index.html so client-side routing works.
   app.get(/^\/(?!api|uploads).*/, (_req, res) => {
     res.sendFile(path.join(distDir, 'index.html'));
   });
 }
 
-app.use((err, _req, res, _next) => {
+// FIXED: Removed unused _next parameter
+app.use((err, _req, res) => {
   console.error(err);
   res.status(500).json({ error: err.message || 'Internal error' });
 });

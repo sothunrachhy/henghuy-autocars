@@ -1,3 +1,4 @@
+
 import { pool } from './db.js';
 
 const FORCE = process.argv.includes('--force');

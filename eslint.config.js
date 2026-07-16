@@ -14,7 +14,10 @@ export default defineConfig([
       reactRefresh.configs.vite,
     ],
     languageOptions: {
-      globals: globals.browser,
+      globals: {
+        ...globals.browser,
+        ...globals.node, // <-- FIXED: Added Node.js globals so 'process' is recognized
+      },
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
