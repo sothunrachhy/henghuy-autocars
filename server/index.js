@@ -1,4 +1,3 @@
-
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -78,7 +77,7 @@ const carValues = (c) => [
   Array.isArray(c.images) ? c.images : [],
 ];
 
-// FIXED: Removed unused _next parameter
+// CARS ENDPOINTS
 app.get('/api/cars', async (_req, res, next) => {
   try {
     const { rows } = await pool.query('SELECT * FROM cars ORDER BY featured DESC, id ASC');
@@ -138,7 +137,7 @@ app.post('/api/upload', upload.single('image'), async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// ─── BOOKINGS ────────────────────────────────────────────────────────────────
+// BOOKINGS ENDPOINTS
 const toBooking = (r) => ({
   id: r.id,
   userId: r.user_id,
@@ -199,7 +198,7 @@ app.delete('/api/bookings/:id', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// ─── ENQUIRIES (contact form messages) ──────────────────────────────────────
+// ENQUIRIES ENDPOINTS
 const toEnquiry = (r) => ({
   id: r.id,
   firstName: r.first_name,
@@ -254,7 +253,7 @@ app.delete('/api/enquiries/:id', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// ─── AUTH ────────────────────────────────────────────────────────────────────
+// AUTH ENDPOINTS
 const toUser = (r) => ({ id: r.id, name: r.name, email: r.email, isAdmin: r.is_admin });
 
 app.post('/api/auth/login', async (req, res, next) => {
@@ -289,7 +288,7 @@ app.post('/api/auth/register', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// ─── Serve the React build (production) ─────────────────────────────────────
+// Serve the React build (production)
 const distDir = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(distDir)) {
   console.log(`🌐 Serving React build from ${distDir}`);
@@ -299,11 +298,18 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-// FIXED: Removed unused _next parameter
-app.use((err, _req, res) => {
+// Error handling middleware
+app.use((err, _req, res, _next) => {
   console.error(err);
   res.status(500).json({ error: err.message || 'Internal error' });
 });
 
 const port = process.env.PORT || process.env.API_PORT || 4000;
-app.listen(port, () => console.log(`HengHuy API listening on http://localhost:${port}`));
+
+// Local development server listener
+if (process.env.NODE_ENV !== 'production') {
+  app.listen(port, () => console.log(`HengHuy API listening on http://localhost:${port}`));
+}
+
+// ─── VERCEL SERVERLESS EXPORT ──────────────────────────────────────────────
+export default app;
