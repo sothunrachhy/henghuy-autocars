@@ -306,10 +306,10 @@ app.use((err, _req, res, _next) => {
 
 const port = process.env.PORT || process.env.API_PORT || 4000;
 
-// Local development server listener
-if (process.env.NODE_ENV !== 'production') {
-  app.listen(port, () => console.log(`HengHuy API listening on http://localhost:${port}`));
-}
+// Production & local port binding (vital for cloud platform routing)
+app.listen(port, '0.0.0.0', () => {
+  console.log(`HengHuy API listening on port ${port}`);
+});
 
 // ─── VERCEL SERVERLESS EXPORT ──────────────────────────────────────────────
 export default app;
