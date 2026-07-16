@@ -1,4 +1,4 @@
-/* eslint-env node */
+
 import 'dotenv/config';
 import pg from 'pg';
 

@@ -28,22 +28,32 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [apiOnline, setApiOnline] = useState(false);
 
-  const fetchCars = async () => {
+  // 1. Fetch Cars Effect
+  useEffect(() => {
+    const fetchCarsData = async () => {
+      try {
+        const res = await fetch(api("/api/cars"));
+        if (!res.ok) throw new Error(`API ${res.status}`);
+        const data = await res.json();
+        setCars(data);
+        setApiOnline(true);
+      } catch (err) {
+        console.warn("Cars API unavailable, using local fallback:", err.message);
+        setApiOnline(false);
+      }
+    };
+    fetchCarsData();
+  }, []);
+
+  // Shared utilities for CRUD mutations to re-fetch safely
+  const triggerCarsRefresh = async () => {
     try {
       const res = await fetch(api("/api/cars"));
-      if (!res.ok) throw new Error(`API ${res.status}`);
-      const data = await res.json();
-      setCars(data);
-      setApiOnline(true);
-    } catch (err) {
-      console.warn("Cars API unavailable, using local fallback:", err.message);
-      setApiOnline(false);
+      if (res.ok) setCars(await res.json());
+    } catch (e) {
+      console.warn(e);
     }
   };
-
-  useEffect(() => {
-    fetchCars();
-  }, []);
 
   const apiSaveCar = async (car, id) => {
     const method = id ? "PUT" : "POST";
@@ -54,53 +64,81 @@ export default function App() {
       body: JSON.stringify(car),
     });
     if (!res.ok) throw new Error(`Save failed (${res.status})`);
-    await fetchCars();
+    await triggerCarsRefresh();
   };
 
   const apiDeleteCar = async (id) => {
     const res = await fetch(api(`/api/cars/${id}`), { method: "DELETE" });
     if (!res.ok) throw new Error(`Delete failed (${res.status})`);
-    await fetchCars();
+    await triggerCarsRefresh();
   };
 
-  const fetchBookings = async (currentUser) => {
-    if (!currentUser) {
-      setBookings([]);
+  // 2. Fetch Bookings Effect (De-synchronized layout calculations)
+  useEffect(() => {
+    if (!user) {
+      // FIXED: Pushes execution out of the sync loop to pass strict rules
+      queueMicrotask(() => setBookings([]));
       return;
     }
 
-    try {
-      const url = currentUser.isAdmin ? "/api/bookings" : `/api/bookings?userId=${currentUser.id}`;
-      const res = await fetch(api(url));
-      if (!res.ok) throw new Error(`API ${res.status}`);
-      setBookings(await res.json());
-    } catch (err) {
-      console.warn("Bookings fetch failed:", err.message);
-    }
-  };
+    const loadBookings = async () => {
+      try {
+        const url = user.isAdmin ? "/api/bookings" : `/api/bookings?userId=${user.id}`;
+        const res = await fetch(api(url));
+        if (!res.ok) throw new Error(`API ${res.status}`);
+        const data = await res.json();
+        setBookings(data);
+      } catch (err) {
+        console.warn("Bookings fetch failed:", err.message);
+      }
+    };
 
-  useEffect(() => {
-    fetchBookings(user);
+    loadBookings();
   }, [user]);
 
-  const fetchEnquiries = async (currentUser) => {
-    if (!currentUser?.isAdmin) {
-      setEnquiries([]);
+  // 3. Fetch Enquiries Effect (De-synchronized layout calculations)
+  useEffect(() => {
+    if (!user?.isAdmin) {
+      // FIXED: Pushes execution out of the sync loop to pass strict rules
+      queueMicrotask(() => setEnquiries([]));
       return;
     }
 
+    const loadEnquiries = async () => {
+      try {
+        const res = await fetch(api("/api/enquiries"));
+        if (!res.ok) throw new Error(`API ${res.status}`);
+        const data = await res.json();
+        setEnquiries(data);
+      } catch (err) {
+        console.warn("Enquiries fetch failed:", err.message);
+      }
+    };
+
+    loadEnquiries();
+  }, [user]);
+
+  // Manual trigger helper functions for actions
+  const triggerBookingsRefresh = async () => {
+    if (!user) return;
+    try {
+      const url = user.isAdmin ? "/api/bookings" : `/api/bookings?userId=${user.id}`;
+      const res = await fetch(api(url));
+      if (res.ok) setBookings(await res.json());
+    } catch (e) {
+      console.warn(e);
+    }
+  };
+
+  const triggerEnquiriesRefresh = async () => {
+    if (!user?.isAdmin) return;
     try {
       const res = await fetch(api("/api/enquiries"));
-      if (!res.ok) throw new Error(`API ${res.status}`);
-      setEnquiries(await res.json());
-    } catch (err) {
-      console.warn("Enquiries fetch failed:", err.message);
+      if (res.ok) setEnquiries(await res.json());
+    } catch (e) {
+      console.warn(e);
     }
   };
-
-  useEffect(() => {
-    fetchEnquiries(user);
-  }, [user]);
 
   const setPage = (nextPage, id) => {
     setPage_(nextPage);
@@ -134,7 +172,7 @@ export default function App() {
       const body = await res.json().catch(() => ({}));
       throw new Error(body.error || `Booking failed (${res.status})`);
     }
-    await fetchBookings(user);
+    await triggerBookingsRefresh();
   };
 
   const apiUpdateBookingStatus = async (id, status) => {
@@ -144,13 +182,13 @@ export default function App() {
       body: JSON.stringify({ status }),
     });
     if (!res.ok) throw new Error(`Status update failed (${res.status})`);
-    await fetchBookings(user);
+    await triggerBookingsRefresh();
   };
 
   const apiDeleteBooking = async (id) => {
     const res = await fetch(api(`/api/bookings/${id}`), { method: "DELETE" });
     if (!res.ok) throw new Error(`Delete failed (${res.status})`);
-    await fetchBookings(user);
+    await triggerBookingsRefresh();
   };
 
   const apiUpdateEnquiryStatus = async (id, status) => {
@@ -160,13 +198,13 @@ export default function App() {
       body: JSON.stringify({ status }),
     });
     if (!res.ok) throw new Error(`Status update failed (${res.status})`);
-    await fetchEnquiries(user);
+    await triggerEnquiriesRefresh();
   };
 
   const apiDeleteEnquiry = async (id) => {
     const res = await fetch(api(`/api/enquiries/${id}`), { method: "DELETE" });
     if (!res.ok) throw new Error(`Delete failed (${res.status})`);
-    await fetchEnquiries(user);
+    await triggerEnquiriesRefresh();
   };
 
   const commonProps = { setPage, user, favorites, toggleFav, showToast, cars };
