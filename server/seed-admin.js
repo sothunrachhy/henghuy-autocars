@@ -1,3 +1,4 @@
+/* eslint-env node */
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
 import { pool } from './db.js';
